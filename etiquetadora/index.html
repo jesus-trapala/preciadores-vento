@@ -169,7 +169,7 @@ function leerInventario(wb){
   if (cExi < 0) { cExi = enc.findIndex((h, i) => i > cDes && h); formato = 'primera columna numérica' }
   if (cExi < 0) throw new Error('No encontré la columna de existencia (Físico o Total).')
   const inicio = sub.some(Boolean) && !sub[cArt] ? iEnc + 2 : iEnc + 1
-  const lista = []; let cat = 'Sin categoría', sinNum = 0
+  const lista = []; let cat = 'Sin categoría', sinNum = 0, motos = 0
   for (let i = inicio; i < filas.length; i++){
     const f = filas[i], art = norm(f[cArt]), des = norm(f[cDes])
     if (!art) continue
@@ -178,11 +178,13 @@ function leerInventario(wb){
     if (!des && f.slice(1, Math.min(cExi, 4)).every(c => norm(c) === '')) { cat = art; continue }
     const ex = numero(f[cExi])
     if (ex <= 0) continue
+    // Las motos (sección Ensamblaje) no llevan etiqueta de refacción
+    if (llave(cat) === 'ensamblaje' || /^marca:\s*vento\b.*\btipo:/i.test(des)) { motos += ex; continue }
     const bc = valorBarra(art)
     if (bc !== art) sinNum++
     lista.push({ id: lista.length, art, des, ex, cat, bc })
   }
-  return { lista, formato, ajustados: sinNum }
+  return { lista, formato, ajustados: sinNum, motos }
 }
 
 async function cargar(file){
@@ -197,6 +199,7 @@ async function cargar(file){
     $('rArt').textContent = fmt(items.length)
     $('rPzas').textContent = fmt(items.reduce((a, b) => a + b.ex, 0))
     const avisos = [`Existencia leída de: ${r.formato}.`]
+    if (r.motos) avisos.push(`Se dejaron fuera ${fmt(r.motos)} motos (sección Ensamblaje).`)
     if (r.ajustados) avisos.push(`${r.ajustados} artículo(s) tienen acentos o caracteres especiales; en el código de barras se imprimen sin ellos.`)
     $('aviso').textContent = avisos.join(' '); $('aviso').hidden = false
     $('inicio').hidden = true; $('trabajo').hidden = false
